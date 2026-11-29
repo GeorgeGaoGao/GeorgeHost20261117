@@ -122,15 +122,16 @@ R10 收尾：关窗后不留下还在跑的计时器或动画。
             if (_count > 0)
             {
                 _count++;               // 已有一轮在跑：只更新文案，不动计时器   _count++，只登记多了一个使用者。
-                return;
+
+                return;                 //已有一轮在跑，撤。
             }
 
-            _count = 1;
+            _count = 1;                 //不会有负数，上一段条件不满足，那就是为零，为零就可以开始新一轮。
             var token = ++_generation;  // 0 → 1：新的一轮，作废上一轮所有在途回调。
                                         // 因为每一个延迟回调里都会判断_generation是否还等于当初记下的token，不等就会return
                                         // 所以这里++_generation就会让那些延迟动作不再完全执行。
 
-            if (IsOpen)
+            if (IsOpen)                 //前面还有尾巴，恢复全显示后撤出？那实际上这一轮没真开始？只掐掉了淡出，换成了这一轮的文本全显示。所以实际还是显示了？
             {
                 RestoreVisible();       // 正在淡出：拉回来    现在的使用者是第一人，但之前的动作没结束，所以恢复全显示，但方案已修改。
                 return;
@@ -154,11 +155,11 @@ if (!IsOpen) return;                         // 到底显示过没有
             //以上两条，就只保留了一个可能性就是最初_count==1,只有一个使用者的情况。在这种情况下，_count==0
 
             var token = ++_generation;  // 1 → 0：本轮结束
-            CancelTimer();              // 作废那个还没到点的“延迟显示”
+            CancelTimer();              // 作废那个还没到点的“延迟显示”   每一轮一个新的计时器，这个操作把这一轮的计时器作废。
 
-            if (!IsOpen) return;        // 从头到尾没显示过，什么都不用做
+            if (!IsOpen) return;        // 从头到尾没显示过，什么都不用做   就是我来做endcore动作时，前面已实现关窗，所以这里不用再做什么。
 
-            var remaining = MinVisible - _visibleClock.Elapsed;
+            var remaining = MinVisible - _visibleClock.Elapsed; //计算剩余时长
             if (remaining <= TimeSpan.Zero) BeginHide(token);
             else StartTimer(remaining, token, () => BeginHide(token));
         }
@@ -207,13 +208,13 @@ if (!IsOpen) return;                         // 到底显示过没有
         //===============计时器======================
         private void StartTimer(TimeSpan after, int token, Action action)
         {
-            CancelTimer();
+            CancelTimer();                                                                  //这个作废与ENDCORE里的作废会不会冲突？
             var timer = new DispatcherTimer(DispatcherPriority.Normal) { Interval = after };//每次都开启一个新的定时器。
             timer.Tick += (s, e) =>
             {
                 timer.Stop();
-                if (_timer != timer) return;        // 已被更晚的安排替换  //_timer这时不确定是null吗？
-                _timer = null;
+                if (_timer != timer) return;        // 已被更晚的安排替换  //_timer这时不确定是null吗？//比如_timer已提前被ENDCORE作废了。
+                _timer = null;                      //从这里本轮重新开始
                 if (token != _generation) return;   // 这一轮已作废
                 action();//计时器的TICK决定了要不要走后续处理，后续具体处理不是starttimer关心的事。
             };
