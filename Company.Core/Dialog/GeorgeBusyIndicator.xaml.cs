@@ -46,7 +46,7 @@ namespace Company.Core.Dialog
         }
 
         public static readonly DependencyProperty MessageProperty =
-            DependencyProperty.Register(nameof(Message), typeof(string), typeof(BusyIndicator),
+            DependencyProperty.Register(nameof(Message), typeof(string), typeof(GeorgeBusyIndicator),
                 new PropertyMetadata(FallbackText));
 
         public GeorgeBusyIndicator()
@@ -81,6 +81,42 @@ namespace Company.Core.Dialog
         }
 
         //===============编排：开始======================
+
+        public void BeginCore2(string? message)
+        {
+            Message = string.IsNullOrWhiteSpace(message) ? FallbackText : message.Trim();
+
+            if (_count>0)//前面还有轮次，只计数，不操作。
+            {
+                _count++;
+                return;
+            }
+            
+            _count = 1;//不为负数，所以这就是为0的情况，可以开始新的一轮了。只有第一个才可能隐藏。
+            var token = ++_generation;
+            if (IsOpen)
+            {
+                RestoreVisible();return;
+            }
+            StartTimer(ShowDelay, token, () => Open(token));
+           
+        }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
         private void BeginCore(string? message)
         {
             Message = string.IsNullOrWhiteSpace(message) ? FallbackText : message.Trim();
@@ -143,6 +179,7 @@ namespace Company.Core.Dialog
             Animate(child, 1, 0, FadeOutTime,
                 () =>
                 {
+                    if (token != _generation) return;
                     child.BeginAnimation(OpacityProperty, null);
                     child.Opacity = 0;
                     IsOpen = false;
@@ -156,7 +193,7 @@ namespace Company.Core.Dialog
         private void StartTimer(TimeSpan after, int token, Action action)
         {
             CancelTimer();
-            var timer = new DispatcherTimer(DispatcherPriority.Normal);
+            var timer = new DispatcherTimer(DispatcherPriority.Normal) { Interval=after};
             timer.Tick += (s,e) =>
             {
                 timer.Stop();

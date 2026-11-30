@@ -48,9 +48,9 @@ namespace Company.Applications.Login.ViewModels
                 //ToastPopup.Show("用户名或密码错误", TimeSpan.FromSeconds(2));
                 //DSPopup.Show("用户名或密码错误",TimeSpan.FromSeconds(2));
 
-                GeorgeBusyIndicator.Begin();
-                await Task.Delay(200);
-                GeorgeBusyIndicator.End();
+                BusyIndicator.Begin();
+                await Task.Delay(100);
+                BusyIndicator.End();
 
                
             }
@@ -83,7 +83,7 @@ namespace Company.Applications.Login.ViewModels
                 //BusyIndicator.End();
 
                 GeorgeBusyIndicator.Begin();
-                await Task.Delay(350);
+                await Task.Delay(100);
 
                 GeorgeBusyIndicator.End();
             }

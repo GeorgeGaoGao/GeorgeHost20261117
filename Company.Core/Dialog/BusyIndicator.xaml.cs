@@ -114,29 +114,52 @@ R10 收尾：关窗后不留下还在跑的计时器或动画。
         //===============编排：开始======================
         private void BeginCore(string? message)
         {
-            Message = string.IsNullOrWhiteSpace(message) ? FallbackText : message.Trim();//每次进来都会更新方案，
-                                                                                         //这个方案在哪里会被显示？后面的open(token)是唯一显示的地方。
-                                                                                         //_count记录使用者人数。只有等于0时才可以开窗
-                                                                                         //IsOpen负责开窗。
-                                                                                         //
-            if (_count > 0)
+            Message = string.IsNullOrWhiteSpace(message) ? FallbackText : message.Trim();//每次开始，一定更新方案。
+
+            if (_count > 0) //前面已有用户，计数加一，撤退。
             {
-                _count++;               // 已有一轮在跑：只更新文案，不动计时器   _count++，只登记多了一个使用者。
-
-                return;                 //已有一轮在跑，撤。
-            }
-
-            _count = 1;                 //不会有负数，上一段条件不满足，那就是为零，为零就可以开始新一轮。
-            var token = ++_generation;  // 0 → 1：新的一轮，作废上一轮所有在途回调。
-                                        // 因为每一个延迟回调里都会判断_generation是否还等于当初记下的token，不等就会return
-                                        // 所以这里++_generation就会让那些延迟动作不再完全执行。
-
-            if (IsOpen)                 //前面还有尾巴，恢复全显示后撤出？那实际上这一轮没真开始？只掐掉了淡出，换成了这一轮的文本全显示。所以实际还是显示了？
-            {
-                RestoreVisible();       // 正在淡出：拉回来    现在的使用者是第一人，但之前的动作没结束，所以恢复全显示，但方案已修改。
+                _count++;
                 return;
             }
-            StartTimer(ShowDelay, token, () => Open(token));//这里唯一可能显示文案，第一人，且已无开窗，才能进入，开启定时器，准备显示。
+            _count = 1;//自己是新鲜用户
+            var token = ++_generation; //取到令牌值
+            if (IsOpen) //自己是新鲜用户，但仍处于开窗状态，那就说明正在淡出，无法中断，只能恢复可见，显示本用记的文案。本用户不做淡入。
+            {
+                RestoreVisible();
+                return;
+            }
+            StartTimer(ShowDelay, token, () => Open(token));//自己是新鲜用户，没有残余的淡出，开启定时器准备真正显示。
+
+
+
+
+
+
+
+
+
+            //Message = string.IsNullOrWhiteSpace(message) ? FallbackText : message.Trim();//每次进来都会更新方案，
+            //                                                                             //这个方案在哪里会被显示？后面的open(token)是唯一显示的地方。
+            //                                                                             //_count记录使用者人数。只有等于0时才可以开窗
+            //                                                                             //IsOpen负责开窗。
+            //                                                                             //
+            //if (_count > 0)
+            //{
+            //    _count++;               // 已有一轮在跑：只更新文案，不动计时器   _count++，只登记多了一个使用者。
+            //    return;                 //已有一轮在跑，撤。
+            //}
+
+            //_count = 1;                 //不会有负数，上一段条件不满足，那就是为零，为零就可以开始新一轮。
+            //var token = ++_generation;  // 0 → 1：新的一轮，作废上一轮所有在途回调。
+            //                            // 因为每一个延迟回调里都会判断_generation是否还等于当初记下的token，不等就会return
+            //                            // 所以这里++_generation就会让那些延迟动作不再完全执行。
+
+            //if (IsOpen)                 //前面还有尾巴，恢复全显示后撤出？那实际上这一轮没真开始？只掐掉了淡出，换成了这一轮的文本全显示。所以实际还是显示了？
+            //{
+            //    RestoreVisible();       // 正在淡出：拉回来    现在的使用者是第一人，但之前的动作没结束，所以恢复全显示，但方案已修改。
+            //    return;
+            //}
+            //StartTimer(ShowDelay, token, () => Open(token));//这里唯一可能显示文案，第一人，且已无开窗，才能进入，开启定时器，准备显示。
 
             /*
              * if (_count > 0) { _count++; return; }        // 是新一轮还是加入
@@ -150,22 +173,35 @@ if (!IsOpen) return;                         // 到底显示过没有
         //===============编排：结束======================
         private void EndCore()
         {
-            if (_count == 0) return;    // 多余的 End：忽略，计数不允许为负
-            if (--_count > 0) return;   // 还有人没收工
-            //以上两条，就只保留了一个可能性就是最初_count==1,只有一个使用者的情况。在这种情况下，_count==0
 
-            var token = ++_generation;  // 1 → 0：本轮结束
-            CancelTimer();              // 作废那个还没到点的“延迟显示”   每一轮一个新的计时器，这个操作把这一轮的计时器作废。
+            //我的任务是结束之前进来了的用户。
+            //首先要判断用户计数状态。
+            if (_count == 0) return;//说明所有用户都已得到了清理。
+            {
 
-            if (!IsOpen) return;        // 从头到尾没显示过，什么都不用做   就是我来做endcore动作时，前面已实现关窗，所以这里不用再做什么。
+            }
 
-            var remaining = MinVisible - _visibleClock.Elapsed; //计算剩余时长
-            if (remaining <= TimeSpan.Zero) BeginHide(token);
-            else StartTimer(remaining, token, () => BeginHide(token));
+
+
+
+
+
+            //if (_count == 0) return;    // 多余的 End：忽略，计数不允许为负
+            //if (--_count > 0) return;   // 还有人没收工
+            ////以上两条，就只保留了一个可能性就是最初_count==1,只有一个使用者的情况。在这种情况下，_count==0
+
+            //var token = ++_generation;  // 1 → 0：本轮结束
+            //CancelTimer();              // 作废那个还没到点的“延迟显示”   每一轮一个新的计时器，这个操作把这一轮的计时器作废。
+
+            //if (!IsOpen) return;        // 从头到尾没显示过，什么都不用做   就是我来做endcore动作时，前面已实现关窗，所以这里不用再做什么。
+
+            //var remaining = MinVisible - _visibleClock.Elapsed; //计算剩余时长
+            //if (remaining <= TimeSpan.Zero) BeginHide(token);
+            //else StartTimer(remaining, token, () => BeginHide(token));
         }
 
         //===============真正显示======================
-        private void Open(int token)
+        private void Open(int token)//只做打开，也就是只做淡入，不做更多
         {
             if (token != _generation) return;       // 等待期间已经 End 了
             if (Child is not UIElement child) return;
@@ -208,6 +244,8 @@ if (!IsOpen) return;                         // 到底显示过没有
         //===============计时器======================
         private void StartTimer(TimeSpan after, int token, Action action)
         {
+            //只用一次，每次都是新的timer
+
             CancelTimer();                                                                  //这个作废与ENDCORE里的作废会不会冲突？
             var timer = new DispatcherTimer(DispatcherPriority.Normal) { Interval = after };//每次都开启一个新的定时器。
             timer.Tick += (s, e) =>
