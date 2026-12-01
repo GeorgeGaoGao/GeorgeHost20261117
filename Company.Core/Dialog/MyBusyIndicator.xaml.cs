@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Text;
 using System.Windows;
 using System.Windows.Controls;
@@ -8,6 +9,7 @@ using System.Windows.Data;
 using System.Windows.Documents;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
 using System.Windows.Media.Imaging;
 using System.Windows.Navigation;
 using System.Windows.Shapes;
@@ -33,6 +35,7 @@ namespace Company.Core.Dialog
         private int _generation;//令牌计数
 
         private DispatcherTimer? _timer;//计时器
+        private Stopwatch _visibleClock=new Stopwatch();
         //================依赖属性====================
         public string Message
         {
@@ -45,7 +48,7 @@ namespace Company.Core.Dialog
             DependencyProperty.Register(nameof(Message), typeof(string), typeof(MyBusyIndicator), new PropertyMetadata(string.Empty));
 
         //================对外契约====================
-        public static void Begin(string? message)
+        public static void Begin(string? message=null)
         {
             RunOnUiThread(() => Instance.BeginCore(message));
         }
@@ -84,7 +87,38 @@ namespace Company.Core.Dialog
         //================编排-结束====================
         private void EndCore()
         {
-            throw new NotImplementedException();
+            if (_count == 0) return;
+            if (--_count > 0) return;
+            if (Child is not UIElement child) return;
+            var token= ++_generation;
+            Animate(child, 1, 0, FadeOutTime,
+                () =>
+                {
+                    CancelTimer();
+                    if (token != _generation) return;
+
+                    var remaining = MinVisibleTime - _visibleClock.Elapsed;
+                    if (remaining <= TimeSpan.Zero) BeginHide();
+                    else StartTimer(remaining, token, () => BeginHide());
+                }
+                );
+        }
+
+        private void BeginHide()
+        {
+            if (Child is not UIElement child) return;
+            var token = ++_generation;
+            Animate(child, 1, 0, FadeOutTime,
+                () =>
+                {
+                    if (token != _generation) return;
+                    
+                    IsOpen = false;
+                    child.BeginAnimation(OpacityProperty, null);
+                    child.Opacity = 0;
+                    _visibleClock.Reset();
+                }
+                );
         }
 
 
@@ -125,7 +159,11 @@ namespace Company.Core.Dialog
             }
             //todo
             DecidePlacement();
-            Animate(child, 0, 1, null);
+            _visibleClock.Restart();
+            IsOpen = true;
+            child.BeginAnimation(OpacityProperty, null);
+            child.Opacity = 0;
+            Animate(child, 0, 1, FadeInTime, null);
            
         }
 
@@ -138,9 +176,21 @@ namespace Company.Core.Dialog
             child.BeginAnimation(OpacityProperty, null);
             child.Opacity = 1;
         }
-        private void Animate(UIElement target, double from, double to, Action action)
+
+
+        private void Animate(UIElement target, double from, double to, TimeSpan timeSpan, Action? action)
         {
-            
+            if (target is not UIElement) return;
+            var animation = new DoubleAnimation(from, to, timeSpan);
+            var token = ++_generation;
+            animation.Completed += (s, e) =>
+            {
+                if (token != _generation) return;
+                action?.Invoke();
+            };
+
+            target.BeginAnimation(OpacityProperty, animation);
+
         }
 
         //================确定位置====================
@@ -211,6 +261,7 @@ namespace Company.Core.Dialog
         public MyBusyIndicator()
         {
             InitializeComponent();
+            DataContext = this;
         }
     }
 }
