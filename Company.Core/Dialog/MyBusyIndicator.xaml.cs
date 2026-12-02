@@ -82,32 +82,50 @@ namespace Company.Core.Dialog
             }
             _count = 1;
             var token = ++_generation;
+            if (IsOpen)//有未完成的淡出，全亮显示。
+            {
+                RestoreVisible();
+            }
             StartTimer(ShowDelay, token, () => Open(token));
         }
         //================编排-结束====================
-        private void EndCore()
+        private void EndCore()//响应用户计数，为延迟操作准备令牌
         {
             if (_count == 0) return;
             if (--_count > 0) return;
             if (Child is not UIElement child) return;
             var token= ++_generation;
-            Animate(child, 1, 0, FadeOutTime,
-                () =>
-                {
-                    CancelTimer();
-                    if (token != _generation) return;
 
-                    var remaining = MinVisibleTime - _visibleClock.Elapsed;
-                    if (remaining <= TimeSpan.Zero) BeginHide();
-                    else StartTimer(remaining, token, () => BeginHide());
-                }
-                );
+            CancelTimer();
+            if (!IsOpen) return;
+            var remaining = MinVisibleTime - _visibleClock.Elapsed;
+            if (remaining <= TimeSpan.Zero) BeginHide(token);
+            else StartTimer(remaining, token, () => BeginHide(token));
+
+
+
+            //我当时为什么会想到要执行动画，并且在动画完成后再执行BeginHide()呢？
+
+            //Animate(child, 1, 0, FadeOutTime,
+            //    () =>
+            //    {
+            //        CancelTimer();
+            //        if (token != _generation) return;
+
+            //        var remaining = MinVisibleTime - _visibleClock.Elapsed;
+            //        if (remaining <= TimeSpan.Zero) BeginHide();
+            //        else StartTimer(remaining, token, () => BeginHide());
+            //    }
+            //    );
         }
 
-        private void BeginHide()
+        private void BeginHide(int token)//只做淡出和关窗。
         {
-            if (Child is not UIElement child) return;
-            var token = ++_generation;
+            //执行前应当检查令牌是否过期，过期则不执行。要带一个TOKEN进来。
+
+            if (token != _generation) return;
+
+            if (Child is not UIElement child) { IsOpen = false; return; }
             Animate(child, 1, 0, FadeOutTime,
                 () =>
                 {
@@ -170,7 +188,7 @@ namespace Company.Core.Dialog
         
 
 
-        private void RestoreVisible()
+        private void RestoreVisible()//撤退，恢复全亮显示。作为新鲜用户，但前面有未完成淡出时使用。
         {
             if (Child is not UIElement child) return;
             child.BeginAnimation(OpacityProperty, null);
@@ -197,7 +215,7 @@ namespace Company.Core.Dialog
         private void DecidePlacement()
         {
             Window? owner = FindOwnerWindow();//找到可以相对定位的窗口
-            if (owner != null) PlaceRelativeToWindow(owner);//相对定位
+            if (owner != null) {PlaceRelativeToWindow(owner);return;}//相对定位
             PlaceAbsoluteToWorkArea();//绝对定位
         }
         private Window? FindOwnerWindow()//找到一个可以相对定位的窗口
